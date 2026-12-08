@@ -1,19 +1,17 @@
-import { bootstrap } from 'global-agent';
 import xml2js from 'xml2js';
-import axios from 'axios';
 import qs from 'qs';
+import http from './http.js';
 import db from './db.cjs';
 import { srvRouter } from './server.js';
 import { processItems, getTorrentProxy } from './utils.js';
 
-bootstrap();
 const parser = new xml2js.Parser();
 const builder = new xml2js.Builder();
 
 const route = async (req, res) => {
   try {
     const rss_url = req.path.replace(/^\/RSS\//, '');
-    const { data: xmlStr } = await axios.get(
+    const { data: xmlStr } = await http.get(
       `https://${rss_url}?${qs.stringify(req.query)}`
     );
     const result = await parser.parseStringPromise(xmlStr);

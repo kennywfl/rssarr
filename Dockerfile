@@ -8,10 +8,9 @@ COPY src ./src
 RUN bun install --frozen-lockfile
 RUN bun run build
 
-FROM alpine:latest 
-RUN apk --no-cache add ca-certificates nodejs
+FROM node:22-slim
 WORKDIR /usr/src/app
 COPY --from=builder /app/dist ./
 EXPOSE 12306
 VOLUME /usr/src/app/data
-CMD ["/usr/bin/node", "index.mjs"]
+CMD ["node", "index.mjs"]

@@ -1,33 +1,39 @@
-import axios from 'axios';
+import http from './http.js';
 import parseTorrent from 'parse-torrent'
 import { srvRouter } from './server.js';
 
 let QB_SID = '';
-const endpoint = process.env.QB_URL.endsWith('/') ? process.env.QB_URL : process.env.QB_URL + '/';
+const qbUrl = process.env.QB_URL || '';
+const endpoint = qbUrl ? (qbUrl.endsWith('/') ? qbUrl : qbUrl + '/') : '';
 const login = async () => {
+  if (!endpoint) return;
   try {
     const data = new URLSearchParams();
     data.append('username', process.env.QB_USER);
     data.append('password', process.env.QB_PASS);
-    const resp = await axios.post(`${endpoint}api/v2/auth/login`, data, {
+    const resp = await http.post(`${endpoint}api/v2/auth/login`, data, {
       headers: {
         'Referer': `${process.env.QB_URL}`,
         'Content-Type': 'application/x-www-form-urlencoded'
       }
     });
-    QB_SID = resp.headers['set-cookie'][0].split(';')[0];
-    QB_SID = QB_SID.slice(QB_SID.indexOf('=') + 1);
+    const cookie = resp.headers['set-cookie']?.[0];
+    if (cookie) {
+      QB_SID = cookie.split(';')[0];
+      QB_SID = QB_SID.slice(QB_SID.indexOf('=') + 1);
+    }
   } catch (e) {
     console.error(e);
   }
 }
 
 const renameTorrent = async (hash, name) => {
+  if (!endpoint) return null;
   const data = new URLSearchParams();
   data.append('hash', hash);
   data.append('name', name);
   try {
-    const resp = await axios.post(`${endpoint}api/v2/torrents/rename`, data, {
+    const resp = await http.post(`${endpoint}api/v2/torrents/rename`, data, {
       headers: {
         Cookie: `SID=${QB_SID}`,
         'Content-Type': 'application/x-www-form-urlencoded'
@@ -38,10 +44,11 @@ const renameTorrent = async (hash, name) => {
     }
     return resp.status;
   } catch (e) {
-    if (e.response.status === 403) {
+    const status = e.response?.status;
+    if (status === 403) {
       await login();
     }
-    switch (e.response.status) {
+    switch (status) {
       case 400:
         console.error('Bad request');
         break;
@@ -55,7 +62,7 @@ const renameTorrent = async (hash, name) => {
         console.error(e);
         break;
     }
-    return e.response.status;
+    return status;
   }
 }
 
@@ -67,18 +74,15 @@ const getTorrent = async (req, res) => {
   // get torrent file to obtain infoHash
   let infoHash = null;
   try {
-    infoHash = await axios.get(torrentUrl, { responseType: 'arraybuffer' })
-      .then(async response => {
-        const torrent = await parseTorrent(Buffer.from(response.data, 'binary'));
-        return torrent.infoHash;
-      })
-      .catch(e => {
-        console.error(e);
-        return null;
-      });
-    if (!infoHash) return;
+    const response = await http.get(torrentUrl, { responseType: 'arraybuffer' });
+    const torrent = await parseTorrent(Buffer.from(response.data, 'binary'));
+    infoHash = torrent.infoHash;
   } catch (e) {
     console.error(e);
+  }
+
+  if (!infoHash) {
+    res.status(502).send('Failed to fetch torrent');
     return;
   }
 

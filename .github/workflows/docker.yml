@@ -87,5 +87,5 @@ jobs:
           file: ./Dockerfile.ci
           push: true
           tags: |
-            izumiko/rssarr:latest
-            izumiko/rssarr:${{ github.ref_name }}
+            kennywfl/rssarr:latest
+            kennywfl/rssarr:${{ github.ref_name }}

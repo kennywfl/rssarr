@@ -1,7 +1,6 @@
-FROM alpine:latest 
-RUN apk --no-cache add ca-certificates nodejs
+FROM node:22-slim
 WORKDIR /usr/src/app
 COPY app ./
 EXPOSE 12306
 VOLUME /usr/src/app/data
-CMD ["/usr/bin/node", "index.mjs"]
+CMD ["node", "index.mjs"]

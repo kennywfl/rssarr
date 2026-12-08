@@ -1,11 +1,9 @@
-import { bootstrap } from 'global-agent';
 import xml2js from 'xml2js';
-import axios from 'axios';
+import http from './http.js';
 import { srvRouter } from './server.js';
 import { processItems, parseParamsFinal, fuzzyMatch } from './utils.js';
 import db from './db.cjs';
 
-bootstrap();
 const parser = new xml2js.Parser();
 const builder = new xml2js.Builder({ xmldec: { version: '1.0', encoding: 'UTF-8' } });
 
@@ -58,7 +56,7 @@ const torznabRoute = async (req, res) => {
       return res.send(builder.buildObject(capsXml));
     }
 
-    const { data: xmlStr } = await axios.get(
+    const { data: xmlStr } = await http.get(
       `https://${rss_url}`
     );
 
