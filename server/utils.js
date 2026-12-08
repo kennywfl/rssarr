@@ -61,6 +61,56 @@ export const fuzzyMatch = (query, title) => {
   return titleStr.includes(queryStr)
 }
 
+const BRACKET_VERSION_RE = /\s*[\[【]\s*(v(?:[2-9]|\d{2,}))\s*[\]】]\s*/gi;
+const EPISODE_VERSION_RE = /(?<=\d)\s*(v(?:[2-9]|\d{2,}))(?=\b|[\[【\s._-])/gi;
+
+const normalizeVersion = (raw) => {
+  if (!raw) return '';
+  const trimmed = raw.trim().toUpperCase();
+  return /^\d+$/.test(trimmed) ? `V${trimmed}` : trimmed;
+};
+
+export const stripVersionTags = (title) =>
+  title
+    .replace(BRACKET_VERSION_RE, (full, _ver, offset) => {
+      if (offset === 0) return full;
+      const hasLeadingSpace = /^\s/.test(full);
+      const hasTrailingSpace = /\s$/.test(full);
+      return hasLeadingSpace && hasTrailingSpace ? ' ' : '';
+    })
+    .replace(EPISODE_VERSION_RE, '');
+
+const matchRuleTitle = (title, pattern) => {
+  const directMatch = title.match(pattern);
+  if (directMatch?.groups?.episode) {
+    return directMatch;
+  }
+  const stripped = stripVersionTags(title);
+  if (stripped !== title) {
+    const fallbackMatch = stripped.match(pattern);
+    if (fallbackMatch?.groups?.episode) {
+      return fallbackMatch;
+    }
+  }
+  return directMatch;
+};
+
+const extractVersion = (title, match) => {
+  if (match?.groups?.version) {
+    return normalizeVersion(match.groups.version);
+  }
+  for (const m of title.matchAll(BRACKET_VERSION_RE)) {
+    if (m.index > 0) {
+      return normalizeVersion(m[1]);
+    }
+  }
+  const epMatch = title.match(EPISODE_VERSION_RE);
+  if (epMatch) {
+    return normalizeVersion(epMatch[0]);
+  }
+  return '';
+};
+
 export const processItems = async (items, rules, req, isMikan) => {
   const torrentProxy = getTorrentProxy(req);
   const releaseGroup = /^[\[【](?<subgroup>[^\]】]+?)[\]】].*$/;
@@ -81,7 +131,7 @@ export const processItems = async (items, rules, req, isMikan) => {
     const isMagnet = enclosure[0].$.url.startsWith("magnet:");
 
     for (const { pattern, series, season, language, quality, offset } of rules) {
-      const match = title.match(pattern);
+      const match = matchRuleTitle(title, pattern);
       if (!match?.groups?.episode) continue;
       const { episode } = match.groups;
       const episodeWithOffset = Number.parseInt(episode) + (Number.parseInt(offset) || 0);
@@ -97,7 +147,12 @@ export const processItems = async (items, rules, req, isMikan) => {
         }
       }
 
-      const normalized = `${group}${series} - S${season}E${epWithPadding} - ${language} - ${quality}`;
+      const version = extractVersion(title, match);
+      const escapedVersion = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const hasVersionInQuality = version && new RegExp(`\\b${escapedVersion}\\b`, 'i').test(quality);
+      const qualityWithVersion = version && !hasVersionInQuality ? `${quality} ${version}` : quality;
+
+      const normalized = `${group}${series} - S${season}E${epWithPadding} - ${language} - ${qualityWithVersion}`;
       let newUrl;
 
       if (isMagnet) {

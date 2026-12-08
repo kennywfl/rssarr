@@ -13,6 +13,7 @@ import { useNotify } from "ra-core";
 import { useEffect, useMemo } from "react";
 import useSWR from "swr";
 import { useBus, useBusField } from "./Bus.jsx";
+import { stripVersionTags } from "../../server/utils.js";
 
 const fetcher = async (url) => {
   // use a proxy to bypass CORS
@@ -63,7 +64,10 @@ const Aside = () => {
   const matchedData = useMemo(() => {
     return data.map((title) => ({
       title,
-      matched: patternRegex && Boolean(title.match(patternRegex)),
+      matched:
+        patternRegex &&
+        (Boolean(title.match(patternRegex)) ||
+          Boolean(stripVersionTags(title).match(patternRegex))),
     }));
   }, [patternRegex, data]);
 
