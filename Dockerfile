@@ -5,7 +5,7 @@ COPY package.json bun.lock yarn.lock index.html ./
 COPY public ./public
 COPY server ./server
 COPY src ./src
-RUN bun install --frozen-lockfile
+RUN bun install
 RUN bun run build
 
 FROM node:22-slim
